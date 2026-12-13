@@ -3,7 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: sjw7444/lambda-playwright-python:latest
+      target: test
+    image: lambda-playwright-python:test
     platform: linux/arm64
     volumes:
       - .:/var/task
@@ -12,7 +13,7 @@ services:
       - PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
       - PYTEST_ADDOPTS=-v
     ports:
-      - "5678:5678" # Debug port
+      - "127.0.0.1:5678:5678" # Debug port
     security_opt:
       - no-new-privileges:true
     read_only: true

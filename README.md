@@ -113,7 +113,8 @@ def handler(event, context):
 ├── .github/              # GitHub Actions workflows
 ├── .vscode/              # VS Code settings and extensions
 ├── tests/                # Test files
-└── requirements.txt      # Python dependencies
+├── requirements.txt      # Runtime Python dependencies (in the published image)
+└── requirements-dev.txt  # Test dependencies (test stage only)
 ```
 
 ## Deployment

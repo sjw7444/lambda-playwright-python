@@ -11,79 +11,105 @@ env:
   ECR_REPOSITORY: j9p6g6v0/lambda-playwright-python
   IMAGE_TAG: 0.1.${{ github.run_number }}
 
-# permissions required for release and assuming the role
-permissions:
-  id-token: write   # This is required for requesting the JWT
-  contents: write   # This is required for actions/checkout/releases
+# No permissions by default; each job asks for only what it needs.
+permissions: {}
 
 jobs:
-  build-and-push:
-    runs-on: ubuntu-latest
+  # Runs on every push and pull request: build the image and run the tests.
+  # Publishes nothing and has no access to AWS or registry credentials.
+  test:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build test image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: test
+          platforms: linux/arm64
+          load: true
+          push: false
+          tags: lambda-playwright-python:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run tests in container
+        run: |
+          docker run --rm \
+            --entrypoint python \
+            -v "$GITHUB_WORKSPACE:/var/task" \
+            -w /var/task \
+            lambda-playwright-python:test -m pytest
+
+  # Publishes only on push to main, after the tests pass.
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write  # gh release create
+      id-token: write  # AWS OIDC
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           role-session-name: deployrolesession
           aws-region: ${{ env.AWS_REGION }}
-        
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: 'arm64'
-  
+
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-        with:
-          driver: docker-container
-          platforms: linux/arm64
-            
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Login to DockerHub
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Login to Amazon ECR Public
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
         with:
           registry-type: public
 
-      - name: Build and push to DockerHub
-        uses: docker/build-push-action@v6
+      - name: Build and push to DockerHub and Amazon ECR Public
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          target: runtime
           push: true
           platforms: linux/arm64
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/lambda-playwright-python:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/lambda-playwright-python:${{ github.sha }}
             ${{ secrets.DOCKERHUB_USERNAME }}/lambda-playwright-python:v${{ env.IMAGE_TAG }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Build and push to Amazon ECR Public
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: |
             public.ecr.aws/${{ env.ECR_REPOSITORY }}:latest
             public.ecr.aws/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
             public.ecr.aws/${{ env.ECR_REPOSITORY }}:v${{ env.IMAGE_TAG }}
-          platforms: linux/arm64
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Create Release
-        uses: ncipollo/release-action@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag: v${{ env.IMAGE_TAG }}
-          name: Release v${{ env.IMAGE_TAG }}
-          body: ${{ github.event.head_commit.message }}          
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          gh release create "v${IMAGE_TAG}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Release v${IMAGE_TAG}" \
+            --notes "$COMMIT_MESSAGE"

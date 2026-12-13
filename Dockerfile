@@ -1,5 +1,5 @@
-# Use AWS Lambda Python 3.14 base image
-FROM public.ecr.aws/lambda/python:3.14-arm64
+# Use AWS Lambda Python 3.14 base image, pinned by digest (Dependabot keeps it current)
+FROM public.ecr.aws/lambda/python:3.14-arm64@sha256:640f330fd4528b515a4fb5b92ecf09c05d8c21ff57b50784b17e9ac23048acf5 AS runtime
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
@@ -17,6 +17,8 @@ RUN microdnf install -y \
     nss \
     nss-util \
     nspr \
+    # Needed by the Node.js driver bundled with Playwright
+    libatomic \
     # Accessibility and input
     atk \
     at-spi2-atk \
@@ -42,22 +44,25 @@ RUN microdnf install -y \
     && microdnf clean all \
     && rm -rf /var/cache/microdnf
 
-# Install Python dependencies
+# Install runtime Python dependencies (test tools live in the "test" stage below)
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel && \
     python -m pip install --no-cache-dir -r requirements.txt && \
     rm -rf /root/.cache/pip
 
-# Install Playwright browsers and set proper permissions
+# Install Playwright browsers; readable and executable (not writable) by the
+# non-root Lambda runtime user
 RUN python -m playwright install chromium && \
-    chmod -R 777 /opt/playwright && \
-    find /opt/playwright -type f -name "chrome" -exec chmod +x {} \; && \
-    # Create necessary directories
-    mkdir -p /tmp/.com.google.Chrome && \
-    chmod -R 777 /tmp/.com.google.Chrome
+    chmod -R a+rX,go-w /opt/playwright
 
 # Set working directory
 WORKDIR ${LAMBDA_TASK_ROOT}
 
 # Remove the specific Lambda function and CMD
 # Users of this base image should provide their own handler
+
+# Test image: runtime plus pytest tooling. Not published; used by CI,
+# docker-compose and the devcontainer.
+FROM runtime AS test
+COPY requirements-dev.txt .
+RUN python -m pip install --no-cache-dir -r requirements-dev.txt
