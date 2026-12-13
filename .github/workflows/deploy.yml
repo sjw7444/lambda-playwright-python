@@ -108,6 +108,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
+          # Re-runs reuse the same run number, so the release may already exist.
+          if gh release view "v${IMAGE_TAG}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v${IMAGE_TAG} already exists; skipping."; exit 0
+          fi
           gh release create "v${IMAGE_TAG}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
