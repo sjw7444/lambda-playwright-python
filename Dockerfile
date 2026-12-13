@@ -1,5 +1,5 @@
 # Use AWS Lambda Python 3.14 base image, pinned by digest (Dependabot keeps it current)
-FROM public.ecr.aws/lambda/python:3.14-arm64@sha256:640f330fd4528b515a4fb5b92ecf09c05d8c21ff57b50784b17e9ac23048acf5 AS runtime
+FROM public.ecr.aws/lambda/python:3.15-arm64@sha256:b87539c6d8015e7f6b9c3a43e36c472b41951f4859733c5bc31d534f855e10f1 AS runtime
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
