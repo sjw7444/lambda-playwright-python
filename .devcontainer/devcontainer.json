@@ -37,6 +37,6 @@
     "forwardPorts": [
         5678
     ],
-    "postCreateCommand": "set -e; PYVER=$(/var/lang/bin/python -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'); if [ \"$PYVER\" != \"3.14\" ]; then echo \"WARNING: Expected Python 3.14 in container, got $PYVER. Run: Dev Containers: Rebuild Container\"; fi; /var/lang/bin/python -m venv .venv; ./.venv/bin/python -m pip install -U pip setuptools wheel; ./.venv/bin/python -m pip install -r requirements-dev.txt",
+    "postCreateCommand": "set -e; PYVER=$(/var/lang/bin/python -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")'); if [ \"$PYVER\" != \"3.15\" ]; then echo \"WARNING: Expected Python 3.15 in container, got $PYVER. Run: Dev Containers: Rebuild Container\"; fi; /var/lang/bin/python -m venv .venv; ./.venv/bin/python -m pip install -U pip setuptools wheel; ./.venv/bin/python -m pip install -r requirements-dev.txt",
     "remoteUser": "root"
 }

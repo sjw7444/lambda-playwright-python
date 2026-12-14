@@ -11,7 +11,7 @@ This repository contains a base Docker image for running Playwright with Python 
 
 ## Features
 
-- Python 3.14 support with latest performance improvements
+- Python 3.15 (the AWS Lambda base image, kept current by Dependabot)
 - Playwright with headless Chromium browser
 - AWS Lambda ARM64 compatibility
 - Optimized for serverless environments
@@ -28,7 +28,7 @@ This repository contains a base Docker image for running Playwright with Python 
 - Docker
 - VS Code with Remote - Containers extension
 - AWS CLI (for ECR deployment)
-- Python 3.14+
+- Python 3.15+
 
 ### VS Code Dev Container
 
@@ -126,22 +126,12 @@ The base image is automatically built and deployed to both DockerHub and AWS ECR
 To use the deployment workflow, you need to set up the following secrets in your GitHub repository:
 
 - `AWS_ROLE_ARN`: AWS IAM role ARN for ECR access
-- `ECR_REPOSITORY`: Your ECR repository name
 - `DOCKERHUB_USERNAME`: Your DockerHub username
 - `DOCKERHUB_TOKEN`: Your DockerHub access token
 
 ### AWS Permissions
 
-The AWS IAM role needs the following permissions:
-
-- `ecr-public:GetAuthorizationToken`
-- `ecr-public:BatchCheckLayerAvailability`
-- `ecr-public:GetRepositoryPolicy`
-- `ecr-public:DescribeRepositories`
-- `ecr-public:InitiateLayerUpload`
-- `ecr-public:UploadLayerPart`
-- `ecr-public:CompleteLayerUpload`
-- `ecr-public:PutImage`
+The AWS IAM role needs ECR Public push access to the `lambda-playwright-python` repository, plus `ecr-public:GetAuthorizationToken` and `sts:GetServiceBearerToken`. The policy in use is saved in [sjw7444/tools](https://github.com/sjw7444/tools/blob/main/github/ECR-Public-Deploy-lambda-playwright-python-policy.json).
 
 ## License
 
