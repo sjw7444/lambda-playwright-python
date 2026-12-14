@@ -1,4 +1,4 @@
-# Use AWS Lambda Python 3.14 base image, pinned by digest (Dependabot keeps it current)
+# Use AWS Lambda Python 3.15 base image, pinned by digest (Dependabot keeps it current)
 FROM public.ecr.aws/lambda/python:3.15-arm64@sha256:b87539c6d8015e7f6b9c3a43e36c472b41951f4859733c5bc31d534f855e10f1 AS runtime
 
 # Set environment variables
